@@ -96,6 +96,7 @@ jobs:
           zip -r dist/plg_system_csarticlesmodulemaxxed_ci.zip \
             csarticlesmodulemaxxed.xml \
             script.php \
+            integrity.json \
             services \
             src \
             forms \
@@ -103,6 +104,8 @@ jobs:
             media \
             CHANGELOG.md \
             CHANGELOG.html \
+            LICENSE \
+            NOTICE \
             -x '*/.gitkeep'
 
       - name: Verify zip structure
