@@ -511,8 +511,10 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
 
         $configured = $this->params->get('targets', \implode(',', self::SUPPORTED_MODULES));
 
-        if (\is_array($configured)) {
-            $allowed = $configured;
+        // Saved settings hold an array; a fresh install holds the manifest's
+        // comma-separated default string (see TargetmodulesField).
+        if (\is_array($configured) || \is_object($configured)) {
+            $allowed = array_values((array) $configured);
         } else {
             $allowed = \array_filter(\array_map('trim', \explode(',', (string) $configured)));
         }

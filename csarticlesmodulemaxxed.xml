@@ -82,9 +82,14 @@
                     variant="page-info-logo"
                 />
 
+                <!-- Fancy-select (pill) picker. Targetmodules = ListField that
+                     also reads the comma-separated default an install stores. -->
                 <field
                     name="targets"
-                    type="checkboxes"
+                    type="targetmodules"
+                    multiple="true"
+                    required="true"
+                    layout="joomla.form.field.list-fancy-select"
                     label="PLG_SYSTEM_CSARTICLESMODULEMAXXED_FIELD_TARGETS_LABEL"
                     description="PLG_SYSTEM_CSARTICLESMODULEMAXXED_FIELD_TARGETS_DESC"
                     default="mod_articles,mod_articles_category,mod_articles_latest"

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### 🔧 Improvements
 
+- **"Apply to modules" is now a pick-from-a-list field with removable pills** (Joomla's fancy-select), instead of a column of checkboxes. Saved choices carry over. A site that never saved the plugin settings shows all three modules picked, as they really are. At least one module must stay picked; to turn the setting off everywhere, disable the plugin (before, clearing every box silently turned all three back on).
 - **Joomla's Changelog button now works for this plugin.** The manifest (and the legacy GitHub `updates.xml`) carry a `<changelogurl>` pointing at the Joomla-format changelog XML that Cybersalt Release Manager serves, so the Changelog button on System → Manage → Extensions, and mySites.guru's release notes, show what changed.
 
 ### 📦 Build
