@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### 🔧 Improvements
+
+- **Joomla's Changelog button now works for this plugin.** The manifest (and the legacy GitHub `updates.xml`) carry a `<changelogurl>` pointing at the Joomla-format changelog XML that Cybersalt Release Manager serves, so the Changelog button on System → Manage → Extensions, and mySites.guru's release notes, show what changed.
+
 ### 📦 Build
 
 - **Joomla-Brain is now a git submodule** at `.joomla-brain/` (the shared Cybersalt standards and build tools). It is never part of the install package.

@@ -66,6 +66,8 @@
         <server type="extension" priority="1" name="Cybersalt Articles Module Maxxed Updates">https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.updatexml&amp;format=raw&amp;element=csarticlesmodulemaxxed</server>
     </updateservers>
 
+    <changelogurl>https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.changelogxml&amp;format=raw&amp;element=csarticlesmodulemaxxed</changelogurl>
+
     <config>
         <fields name="params" addfieldprefix="Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Field">
             <fieldset name="basic" label="PLG_SYSTEM_CSARTICLESMODULEMAXXED_FIELDSET_BASIC_LABEL">
