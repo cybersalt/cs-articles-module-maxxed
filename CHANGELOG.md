@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### 🚀 New
+
+- **File check on the plugin's settings page** (Basic tab). The plugin now ships a list of its own files with their sizes and SHA-256 hashes (`integrity.json`, from the Joomla-Brain integrity tools). If an install or update didn't finish, for example a file left at 0 bytes by server security software, the File check shows a red "Installation incomplete" alert naming the files; changed files get a yellow alert. When everything matches it says so in one green line.
+
 ### 🔧 Improvements
 
 - **"Apply to modules" is now a pick-from-a-list field with removable pills** (Joomla's fancy-select), instead of a column of checkboxes. Saved choices carry over. A site that never saved the plugin settings shows all three modules picked, as they really are. At least one module must stay picked; to turn the setting off everywhere, disable the plugin (before, clearing every box silently turned all three back on).
@@ -13,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### 📦 Build
 
+- **New `build.ps1`** builds the install zip with 7-Zip after writing `integrity.json`. A test build gets a date-time suffix; `-Release` gives the plain release name. It never overwrites an existing zip. The CI zip now also writes `integrity.json` and ships `LICENSE` + `NOTICE` like the release zip.
+- **CI checks that every translation has every en-GB key.**
 - **Joomla-Brain is now a git submodule** at `.joomla-brain/` (the shared Cybersalt standards and build tools). It is never part of the install package.
 
 ## [1.4.0] - 2026-10-20

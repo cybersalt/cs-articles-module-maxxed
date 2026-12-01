@@ -18,6 +18,7 @@
         <folder plugin="csarticlesmodulemaxxed">services</folder>
         <folder>src</folder>
         <folder>forms</folder>
+        <filename>integrity.json</filename>
     </files>
 
     <media folder="media" destination="plg_system_csarticlesmodulemaxxed">
@@ -111,6 +112,16 @@
                     <option value="0">JNO</option>
                     <option value="1">JYES</option>
                 </field>
+
+                <!-- Shipped-file integrity check (Joomla-Brain tools/integrity).
+                     integrity.json is written by build.ps1 / CI, not kept in git. -->
+                <field
+                    name="integrity"
+                    type="integrity"
+                    label="PLG_SYSTEM_CSARTICLESMODULEMAXXED_FIELD_INTEGRITY_LABEL"
+                    lists="plugins/system/csarticlesmodulemaxxed/integrity.json"
+                    product="PLG_SYSTEM_CSARTICLESMODULEMAXXED"
+                />
 
                 <!-- Internal: last seen Joomla short version. Hidden field so it survives the
                      admin form save (Joomla's filter strips unknown params on save). -->

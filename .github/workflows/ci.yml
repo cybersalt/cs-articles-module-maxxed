@@ -35,7 +35,7 @@ jobs:
               php -l "$file"
               ERR=1
             fi
-          done < <(find . -path ./vendor -prune -o -path ./node_modules -prune -o -name '*.php' -print0)
+          done < <(find . -path ./vendor -prune -o -path ./node_modules -prune -o -path ./.joomla-brain -prune -o -name '*.php' -print0)
           exit $ERR
 
       - name: Validate manifest XML
@@ -73,6 +73,9 @@ jobs:
           done
           exit $ERR
 
+      - name: Every translation has every en-GB key
+        run: php .github/scripts/check-language-keys.php
+
   package:
     name: Build install zip
     runs-on: ubuntu-latest
@@ -80,6 +83,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Write integrity.json (Joomla-Brain tools/integrity)
+        shell: pwsh
+        run: ./.joomla-brain/tools/integrity/New-IntegrityList.ps1 -ExtensionDir . -Manifest ./csarticlesmodulemaxxed.xml
 
       - name: Build zip
         run: |
@@ -105,6 +114,8 @@ jobs:
           unzip -l dist/plg_system_csarticlesmodulemaxxed_ci.zip | grep -q media/logo.svg
           unzip -l dist/plg_system_csarticlesmodulemaxxed_ci.zip | grep -q CHANGELOG.md
           unzip -l dist/plg_system_csarticlesmodulemaxxed_ci.zip | grep -q CHANGELOG.html
+          unzip -l dist/plg_system_csarticlesmodulemaxxed_ci.zip | grep -q integrity.json
+          unzip -l dist/plg_system_csarticlesmodulemaxxed_ci.zip | grep -q src/Field/IntegrityCheck.php
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
