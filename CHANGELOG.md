@@ -16,6 +16,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **"Apply to modules" is now a pick-from-a-list field with removable pills** (Joomla's fancy-select), instead of a column of checkboxes. Saved choices carry over. A site that never saved the plugin settings shows all three modules picked, as they really are. At least one module must stay picked; to turn the setting off everywhere, disable the plugin (before, clearing every box silently turned all three back on).
 - **Joomla's Changelog button now works for this plugin.** The manifest (and the legacy GitHub `updates.xml`) carry a `<changelogurl>` pointing at the Joomla-format changelog XML that Cybersalt Release Manager serves, so the Changelog button on System → Manage → Extensions, and mySites.guru's release notes, show what changed.
 
+### 🐛 Fixes
+
+- **The settings-tab header subtitle no longer shows a raw language constant in the 16 translated languages.** Its two strings existed only in English; they are now in every language file.
+
+### 🌐 Languages
+
+- All new strings (File check, Support tab form, the "Apply to modules" hint) are in all 17 languages. The 16 non-English ones are machine translations, like the rest of those files; native-speaker corrections are welcome.
+
 ### 📦 Build
 
 - **New `build.ps1`** builds the install zip with 7-Zip after writing `integrity.json`. A test build gets a date-time suffix; `-Release` gives the plain release name. It never overwrites an existing zip. The CI zip now also writes `integrity.json` and ships `LICENSE` + `NOTICE` like the release zip.
