@@ -166,6 +166,12 @@
                     default="Cybersalt support"
                     filter="string"
                 />
+
+                <!-- Message form + site details + help links (no saved value). -->
+                <field
+                    name="supportform"
+                    type="supportform"
+                />
             </fieldset>
         </fields>
     </config>

@@ -11,15 +11,19 @@ namespace Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Extension;
 
 \defined('_JEXEC') or die;
 
+use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\SupportHelper;
 use Joomla\CMS\Event\Model\PrepareFormEvent;
 use Joomla\CMS\Event\Module\AfterModuleListEvent;
 use Joomla\CMS\Event\Module\AfterRenderModuleEvent;
+use Joomla\CMS\Event\Plugin\AjaxEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Mail\MailerFactoryInterface;
+use Joomla\CMS\Mail\MailHelper;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\Version;
 use Joomla\Database\DatabaseAwareInterface;
@@ -53,7 +57,130 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             'onAfterModuleList'    => 'onAfterModuleList',
             'onAfterRenderModule'  => 'onAfterRenderModule',
             'onAfterInitialise'    => 'onAfterInitialise',
+            // Support tab message form (SupportformField) posts here via com_ajax.
+            'onAjaxCsarticlesmodulemaxxed' => 'onAjaxCsarticlesmodulemaxxed',
         ];
+    }
+
+    /**
+     * Sends the Support tab's message to the saved support email through
+     * Joomla's mailer. Administrator only, form token required, and only for
+     * users who may edit plugin settings. Returns ['ok', 'message', 'copy'];
+     * when the site's mail fails, 'copy' holds the full text so the user can
+     * send it some other way.
+     */
+    public function onAjaxCsarticlesmodulemaxxed(Event $event): void
+    {
+        $result = $this->handleSupportMessage();
+
+        if ($event instanceof AjaxEvent) {
+            $event->addResult($result);
+        }
+    }
+
+    /**
+     * @return array{ok: bool, message: string, copy: string}
+     */
+    private function handleSupportMessage(): array
+    {
+        $this->loadLanguage();
+
+        $app    = $this->getApplication();
+        $params = SupportHelper::getParams();
+        $fail   = static fn (string $message, string $copy = ''): array => ['ok' => false, 'message' => $message, 'copy' => $copy];
+
+        if ($app === null || !$app->isClient('administrator')) {
+            return $fail(Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_ACCESS'));
+        }
+
+        $user = $app->getIdentity();
+
+        if (!$user || $user->guest || !$user->authorise('core.edit', 'com_plugins')) {
+            return $fail(Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_ACCESS'));
+        }
+
+        if (!Session::checkToken('post')) {
+            return $fail(Text::_('JINVALID_TOKEN_NOTICE'));
+        }
+
+        $input   = $app->getInput()->post;
+        $type    = (string) $input->getCmd('type', 'other');
+        $type    = \in_array($type, SupportHelper::MESSAGE_TYPES, true) ? $type : 'other';
+        $subject = $this->cleanLine((string) $input->getString('subject', ''), 150);
+        $message = trim(str_replace("\r\n", "\n", (string) $input->getRaw('message', '')));
+        $message = mb_substr(preg_replace('/[^\P{C}\n\t]/u', '', $message) ?? '', 0, 20000);
+        $replyTo = trim((string) $input->getString('reply_to', ''));
+
+        if ($subject === '' || $message === '' || !MailHelper::isEmailAddress($replyTo)) {
+            return $fail(Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_FIELDS'));
+        }
+
+        $to = SupportHelper::getSupportEmail($params);
+
+        if ($to === '') {
+            return $fail(Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_NO_RECIPIENT'));
+        }
+
+        // One message a minute per session, so a double click or a stuck
+        // key can't flood the support inbox.
+        $session = $app->getSession();
+        $last    = (int) $session->get('plg_system_csarticlesmodulemaxxed.support_sent', 0);
+
+        if ($last > 0 && time() - $last < 60) {
+            return $fail(Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_WAIT'));
+        }
+
+        $typeLabel   = Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_TYPE_' . strtoupper($type));
+        $mailSubject = Text::sprintf('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_MAIL_SUBJECT', $typeLabel, $subject);
+
+        $lines = [
+            Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_TYPE_LABEL') . ': ' . $typeLabel,
+            Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_REPLYTO_LABEL') . ': ' . $this->cleanLine((string) $user->name, 100) . ' <' . $replyTo . '>',
+            '',
+            $message,
+            '',
+            '-- ',
+            Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_DETAILS_HEADING'),
+        ];
+
+        foreach (SupportHelper::getDetails($params) as $label => $value) {
+            $lines[] = $label . ': ' . $value;
+        }
+
+        $body = implode("\n", $lines);
+        $copy = 'To: ' . $to . "\n" . 'Subject: ' . $mailSubject . "\n\n" . $body;
+
+        try {
+            $mailer = Factory::getContainer()->get(MailerFactoryInterface::class)->createMailer();
+            $mailer->isHtml(false);
+            $mailer->addRecipient($to);
+            $mailer->addReplyTo($replyTo, $this->cleanLine((string) $user->name, 100));
+            $mailer->setSubject($mailSubject);
+            $mailer->setBody($body);
+            $sent = $mailer->Send();
+        } catch (\Throwable $e) {
+            Log::add('csarticlesmodulemaxxed: support message not sent: ' . $e->getMessage(), Log::WARNING, 'plg_system_csarticlesmodulemaxxed');
+            $sent = false;
+        }
+
+        if ($sent !== true) {
+            return $fail(Text::sprintf('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_SEND', $to), $copy);
+        }
+
+        $session->set('plg_system_csarticlesmodulemaxxed.support_sent', time());
+
+        return ['ok' => true, 'message' => Text::sprintf('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_SENT', $to, $replyTo), 'copy' => ''];
+    }
+
+    /**
+     * One line of plain text: no control characters (so no header breaks),
+     * trimmed and cut to $max characters.
+     */
+    private function cleanLine(string $value, int $max): string
+    {
+        $value = preg_replace('/\p{C}+/u', ' ', $value) ?? '';
+
+        return mb_substr(trim(preg_replace('/\s+/u', ' ', $value) ?? ''), 0, $max);
     }
 
     /**
