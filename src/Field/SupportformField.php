@@ -82,8 +82,9 @@ final class SupportformField extends FormField
 
         return <<<HTML
 <div class="csamm-support mt-4" id="{$id}">
-    <h3 class="h5">{$t('FORM_HEADING')}</h3>
-    <div class="alert alert-info">{$t('FREE_NOTE')}</div>
+    <h3 class="h5 mb-3">{$t('FORM_HEADING')}</h3>
+    <!-- mt-0: Atum pulls an alert up 16px, over the heading. -->
+    <div class="alert alert-info mt-0">{$t('FREE_NOTE')}</div>
 
     <div class="row g-4">
         <div class="col-lg-7">
@@ -135,7 +136,7 @@ final class SupportformField extends FormField
     var show = function (ok, text, copy) {
         result.textContent = '';
         var box = document.createElement('div');
-        box.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
+        box.className = 'alert mt-0 ' + (ok ? 'alert-success' : 'alert-danger');
         box.textContent = text;
         result.appendChild(box);
         if (copy) {
