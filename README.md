@@ -2,7 +2,7 @@
 
 # Cybersalt Articles Module Maxxed
 
-A Joomla 5 / Joomla 6 system plugin that adds a **"Skip first N articles"** setting to Joomla's core articles modules.
+A Joomla 5 / Joomla 6 system plugin that adds a **"Skip first N articles"** setting to Joomla's core articles modules, and an **"Image source order"** setting to the Articles module (intro image, full article image or first image in the text, in the order you choose).
 
 - **Documentation:** <https://docs.cybersalt.com/extensions/articles-module-maxxed>
 - **Download and product page:** <https://www.cybersalt.com/extensions/articles-module-maxxed>
@@ -45,7 +45,9 @@ The plugin's settings let you switch the field off for module types you don't us
 2. **`onAfterModuleList`** raises the module's `count` by the skip value, so the query fetches enough articles. (A count of `0`, meaning "all" in Articles - Category, is left alone.)
 3. **`onAfterRenderModule`** removes the first N articles from the rendered list.
 
-The last step works on the lists the core layouts use (`<ul>`/`<ol>` with the class `mod-list` or `mod-articles-items`), so it never touches a list inside an article's intro text. With grouping turned on it counts articles across all groups, in the order the module shows them, and removes a group that ends up empty. If nothing is left after skipping, the module is not shown.
+For the Image source order, **`onAfterExtensionBoot`** wraps the Articles module's helper factory when Joomla boots `mod_articles` on the site, so the article list the module gets already has the chosen picture in the intro (or full) image slot it renders. No HTML is rewritten for images.
+
+The skip step works on the lists the core layouts use (`<ul>`/`<ol>` with the class `mod-list` or `mod-articles-items`), so it never touches a list inside an article's intro text. With grouping turned on it counts articles across all groups, in the order the module shows them, and removes a group that ends up empty. If nothing is left after skipping, the module is not shown.
 
 ## Limitations
 
@@ -71,6 +73,7 @@ Updates come through Joomla's Update Manager from Cybersalt's update server.
 Module setting:
 
 - **Skip first N articles**: how many leading articles to drop. `0` turns it off for that module.
+- **Image source order** (Articles module only, shown when *Show Intro/Full Image* is Intro or Full): where each article's picture comes from, e.g. *First image in the text, then intro image, then full article image*. The module uses the first one the article has; an article with none of them shows no image. The default, *Use the setting above only*, keeps Joomla's own behaviour. If the module also shows intro text with its images, a picture taken from the text can appear twice: set the module's intro-text *Images* to Hide.
 
 Plugin settings (**System → Plugins → System - Cybersalt Articles Module Maxxed**):
 

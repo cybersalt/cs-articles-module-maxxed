@@ -11,8 +11,13 @@ namespace Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Extension;
 
 \defined('_JEXEC') or die;
 
+use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\HelperFactoryDecorator;
+use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\ImageOrderHelper;
 use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\SupportHelper;
 use Joomla\CMS\Event\Model\PrepareFormEvent;
+use Joomla\CMS\Extension\ModuleInterface;
+use Joomla\CMS\Helper\HelperFactory;
+use Joomla\CMS\Helper\HelperFactoryInterface;
 use Joomla\CMS\Event\Module\AfterModuleListEvent;
 use Joomla\CMS\Event\Module\AfterRenderModuleEvent;
 use Joomla\CMS\Event\Plugin\AjaxEvent;
@@ -28,6 +33,7 @@ use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\Version;
 use Joomla\Database\DatabaseAwareInterface;
 use Joomla\Database\DatabaseAwareTrait;
+use Joomla\DI\Container;
 use Joomla\Event\Event;
 use Joomla\Event\SubscriberInterface;
 
@@ -57,6 +63,8 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             'onAfterModuleList'    => 'onAfterModuleList',
             'onAfterRenderModule'  => 'onAfterRenderModule',
             'onAfterInitialise'    => 'onAfterInitialise',
+            // Image source order (mod_articles): wraps the module's helper.
+            'onAfterExtensionBoot' => 'onAfterExtensionBoot',
             // Support tab message form (SupportformField) posts here via com_ajax.
             'onAjaxCsarticlesmodulemaxxed' => 'onAjaxCsarticlesmodulemaxxed',
         ];
@@ -239,6 +247,55 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
         }
     }
 
+    /**
+     * Image source order (GitHub #1). When Joomla boots the Articles module
+     * (mod_articles, Joomla 5.2+/6) on the site, swap its helper factory for
+     * one that wraps ArticlesHelper, so each article gets the first image it
+     * has from the module's chosen order. The module's container is built
+     * per request, before the module is first rendered; ModuleInterface is
+     * resolved after this event, so the module picks up the wrapped factory.
+     * A module without an order set behaves exactly as core.
+     */
+    public function onAfterExtensionBoot(Event $event): void
+    {
+        try {
+            if (
+                $event->getArgument('type') !== ModuleInterface::class
+                || $event->getArgument('extensionName') !== 'articles'
+            ) {
+                return;
+            }
+
+            $app = $this->getApplication();
+
+            if ($app === null || !$app->isClient('site') || !$this->isTargetEnabled('mod_articles')) {
+                return;
+            }
+
+            $container = $event->getArgument('container');
+
+            if (!$container instanceof Container || !$container->has(HelperFactoryInterface::class)) {
+                return;
+            }
+
+            $inner = $container->get(HelperFactoryInterface::class);
+
+            // Only the core namespace factory: the module dispatcher's
+            // setHelperFactory() type-hints the concrete HelperFactory class.
+            if (!$inner instanceof HelperFactory || $inner instanceof HelperFactoryDecorator) {
+                return;
+            }
+
+            $container->set(HelperFactoryInterface::class, new HelperFactoryDecorator($inner), true);
+        } catch (\Throwable $e) {
+            Log::add(
+                'csarticlesmodulemaxxed: onAfterExtensionBoot failed: ' . $e->getMessage(),
+                Log::WARNING,
+                'plg_system_csarticlesmodulemaxxed'
+            );
+        }
+    }
+
     public function onContentPrepareForm(Event $event): void
     {
         try {
@@ -271,7 +328,14 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
 
             Form::addFormPath(\dirname(__DIR__, 2) . '/forms');
             $form->loadFile('skip-articles-field', false);
-            $this->placeSkipFieldAfterCount($form);
+            $this->placeFieldAfter($form, self::PARAM_KEY, 'count');
+
+            // Image source order: only the Articles module shows article
+            // images (Articles - Category and Articles - Latest don't).
+            if ($element === 'mod_articles') {
+                $form->loadFile('image-order-field', false);
+                $this->placeFieldAfter($form, ImageOrderHelper::PARAM_KEY, 'img_intro_full');
+            }
         } catch (\Throwable $e) {
             // Never break the module edit form because of this plugin —
             // log and bail out so the admin form still renders.
@@ -564,11 +628,12 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
     }
 
     /**
-     * Move the injected Skip field so it sits directly after the module's own
-     * article-count field ("Articles to Display" / "Count"), in whichever tab
-     * that field lives. Leaves the field where it is if no count field exists.
+     * Move an injected field so it sits directly after one of the module's
+     * own fields (Skip after the article count, "Articles to Display" /
+     * "Count"; Image source order after "Image"), in whichever tab that
+     * field lives. Leaves the field where it is if the anchor doesn't exist.
      */
-    private function placeSkipFieldAfterCount(Form $form): void
+    private function placeFieldAfter(Form $form, string $fieldName, string $anchorName): void
     {
         $xml = $form->getXml();
 
@@ -576,21 +641,21 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             return;
         }
 
-        $skip  = $xml->xpath('//fields[@name="params"]//field[@name="' . self::PARAM_KEY . '"]');
-        $count = $xml->xpath('//fields[@name="params"]//field[@name="count"]');
+        $field  = $xml->xpath('//fields[@name="params"]//field[@name="' . $fieldName . '"]');
+        $anchor = $xml->xpath('//fields[@name="params"]//field[@name="' . $anchorName . '"]');
 
-        if (empty($skip) || empty($count)) {
+        if (empty($field) || empty($anchor)) {
             return;
         }
 
-        $skipNode  = dom_import_simplexml($skip[0]);
-        $countNode = dom_import_simplexml($count[0]);
+        $fieldNode  = dom_import_simplexml($field[0]);
+        $anchorNode = dom_import_simplexml($anchor[0]);
 
-        if ($skipNode->ownerDocument !== $countNode->ownerDocument || $countNode->parentNode === null) {
+        if ($fieldNode->ownerDocument !== $anchorNode->ownerDocument || $anchorNode->parentNode === null) {
             return;
         }
 
-        $countNode->parentNode->insertBefore($skipNode, $countNode->nextSibling);
+        $anchorNode->parentNode->insertBefore($fieldNode, $anchorNode->nextSibling);
     }
 
     private function resolveArg(Event $event, string $name): mixed

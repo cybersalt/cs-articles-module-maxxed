@@ -1,5 +1,33 @@
 <h2>Cybersalt Articles Module Maxxed - Changelog</h2>
 
+<h3>Unreleased (planned 1.5.0)</h3>
+
+<h4>New</h4>
+<ul>
+    <li><strong>Image source order for the Articles module</strong> (<code>mod_articles</code>, Joomla 5.2+/6; GitHub #1). A new <em>Image source order</em> setting sits right under the module&apos;s own <em>Show Intro/Full Image</em> setting. Pick where each article&apos;s picture comes from and in what order, for example <em>first image in the text, then intro image, then full article image</em>, or <em>full article image, then intro image, then first image in the text</em>. The module uses the first image the article actually has; an article with none of the listed images shows no image. Nine orders are offered. &quot;First image in the text&quot; is the first picture in the article&apos;s intro text, then its full text; its alt text is kept, its width and height are passed on, and <code>data:</code> images are skipped. The picture shows in the place the module already uses, so template overrides built on the core layout keep working. Default: <em>Use the setting above only (no fallback)</em>, the old behaviour. Hidden when <em>Show Intro/Full Image</em> is <em>No</em>. Works with grouping, Skip and module caching. Not added to Articles - Category or Articles - Latest, which show no article images.</li>
+    <li><strong>File check on the plugin&apos;s settings page</strong> (Basic tab). The plugin ships a list of its own files with sizes and SHA-256 hashes; if an install or update didn&apos;t finish, a red &quot;Installation incomplete&quot; alert names the files, changed files get a yellow alert, and a green line confirms everything matches.</li>
+    <li><strong>Send a message to support from the plugin&apos;s Support tab.</strong> Type, subject and message go to the saved Support email through the site&apos;s own mail settings, with your reply-to address and the site details listed on the tab (no passwords or keys). If the site can&apos;t send mail, the full text is shown to copy. Only users who may edit plugin settings can send, one message a minute.</li>
+</ul>
+
+<h4>Improvements</h4>
+<ul>
+    <li><strong>&quot;Apply to modules&quot; is now a pick-from-a-list field with removable pills</strong> instead of checkboxes. At least one module must stay picked; to turn the setting off everywhere, disable the plugin.</li>
+    <li><strong>Joomla&apos;s Changelog button now works for this plugin</strong> (<code>&lt;changelogurl&gt;</code> in the manifest).</li>
+</ul>
+
+<h4>Fixes</h4>
+<ul>
+    <li><strong>The settings-tab header subtitle no longer shows a raw language constant</strong> in the 16 translated languages.</li>
+</ul>
+
+<h4>Languages and build</h4>
+<ul>
+    <li>All new strings are in all 17 languages (16 machine-translated).</li>
+    <li>New <code>build.ps1</code> (7-Zip, writes <code>integrity.json</code>); CI checks every translation has every en-GB key; Joomla-Brain is a git submodule.</li>
+</ul>
+
+<hr>
+
 <h3>Version 1.4.0 - 2026-10-20</h3>
 
 <h4>Fixes</h4>

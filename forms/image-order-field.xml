@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fields name="params">
+        <fieldset name="basic">
+            <!-- Injected into mod_articles only, then moved to sit right
+                 after the module's own "Image" (img_intro_full) setting. -->
+            <field
+                name="cs_image_order"
+                type="list"
+                label="PLG_SYSTEM_CSARTICLESMODULEMAXXED_FIELD_IMAGE_ORDER_LABEL"
+                description="PLG_SYSTEM_CSARTICLESMODULEMAXXED_FIELD_IMAGE_ORDER_DESC"
+                default=""
+                validate="options"
+                showon="title_only:0[AND]img_intro_full!:none"
+            >
+                <option value="">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_MODULE</option>
+                <option value="intro,full,text">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_INTRO_FULL_TEXT</option>
+                <option value="intro,text,full">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_INTRO_TEXT_FULL</option>
+                <option value="full,intro,text">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_FULL_INTRO_TEXT</option>
+                <option value="full,text,intro">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_FULL_TEXT_INTRO</option>
+                <option value="text,intro,full">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_TEXT_INTRO_FULL</option>
+                <option value="text,full,intro">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_TEXT_FULL_INTRO</option>
+                <option value="intro,full">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_INTRO_FULL</option>
+                <option value="full,intro">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_FULL_INTRO</option>
+                <option value="text">PLG_SYSTEM_CSARTICLESMODULEMAXXED_IMAGE_ORDER_TEXT</option>
+            </field>
+        </fieldset>
+    </fields>
+</form>

@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Planned as **1.5.0**.
+
 ### 🚀 New
 
+- **Image source order for the Articles module** (`mod_articles`, Joomla 5.2+/6; [GitHub #1](https://github.com/cybersalt/cs-articles-module-maxxed/issues/1)). A new **Image source order** setting sits right under the module's own *Show Intro/Full Image* setting. Pick where each article's picture comes from and in what order, for example *first image in the text, then intro image, then full article image*, or *full article image, then intro image, then first image in the text*. The module uses the first image the article actually has; an article with none of the listed images shows no image. Nine orders are offered (all six orders of the three sources, intro/full in either order, and first image in the text only). "First image in the text" is the first picture in the article's intro text, then its full text; its alt text is kept (an `alt=""` picture stays decorative), its width and height are passed on, and `data:` images are skipped. The picture shows in the place the module already uses (intro or full image layout, with its float class), so template overrides built on the core layout keep working. Default: *Use the setting above only (no fallback)*, which is exactly the old behaviour. Hidden when *Show Intro/Full Image* is *No*. Works with grouping, Skip and module caching. Not added to Articles - Category or Articles - Latest, which show no article images.
 - **File check on the plugin's settings page** (Basic tab). The plugin now ships a list of its own files with their sizes and SHA-256 hashes (`integrity.json`, from the Joomla-Brain integrity tools). If an install or update didn't finish, for example a file left at 0 bytes by server security software, the File check shows a red "Installation incomplete" alert naming the files; changed files get a yellow alert. When everything matches it says so in one green line.
 - **Send a message to support from the plugin's Support tab.** Pick a type (bug report, feature request, question, idea, other), write a subject and message, and it goes to the saved Support email through the site's own mail settings, with your reply-to address. The tab lists the site details sent along (site, plugin, Joomla and PHP versions, which modules the plugin applies to, how many modules use Skip; no passwords or keys), plus links to the documentation, the changelog, GitHub issues and the support request form. If the site can't send mail, the full text is shown so you can copy it into your own email. Only users who may edit plugin settings can send, one message a minute. Free-version note: support is on a best-effort basis.
 
@@ -22,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### 🌐 Languages
 
-- All new strings (File check, Support tab form, the "Apply to modules" hint) are in all 17 languages. The 16 non-English ones are machine translations, like the rest of those files; native-speaker corrections are welcome.
+- All new strings (File check, Support tab form, the "Apply to modules" hint, Image source order) are in all 17 languages. The 16 non-English ones are machine translations, like the rest of those files; native-speaker corrections are welcome.
 
 ### 📦 Build
 
