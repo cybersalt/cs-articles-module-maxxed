@@ -840,7 +840,7 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
                 $thisMail->Send();
             } catch (\Throwable $e) {
                 Log::add(
-                    'csarticlesmodulemaxxed: failed to email Super User ' . $user->email . ': ' . $e->getMessage(),
+                    'csarticlesmodulemaxxed: failed to email Super User id ' . (int) $user->id . ': ' . $e->getMessage(),
                     Log::WARNING,
                     'plg_system_csarticlesmodulemaxxed'
                 );

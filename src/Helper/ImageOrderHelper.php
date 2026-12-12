@@ -11,6 +11,8 @@ namespace Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper;
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Access\Access;
+use Joomla\CMS\Factory;
 use Joomla\Registry\Registry;
 
 /**
@@ -87,19 +89,46 @@ final class ImageOrderHelper
 
         $done = new \SplObjectStorage();
 
-        self::walk($items, $slot, $order, $done);
+        self::walk($items, $slot, $order, $done, self::viewLevels($params));
 
         return $items;
     }
 
     /**
-     * @param   string[]  $order
+     * The view levels whose articles' full text may be searched for a picture.
+     * With com_content's "Show Unauthorised Links" on, the module also lists
+     * articles the visitor can't read; their full text must not be used.
+     * mod_articles caches its list per module, not per visitor, so while the
+     * module cache is on only levels a guest can see count.
+     *
+     * @return  int[]
      */
-    private static function walk(array $items, string $slot, array $order, \SplObjectStorage $done): void
+    private static function viewLevels(Registry $params): array
+    {
+        try {
+            $app    = Factory::getApplication();
+            $user   = $app->getIdentity();
+            $levels = array_map('intval', Access::getAuthorisedViewLevels($user ? (int) $user->id : 0));
+
+            if ((int) $params->get('owncache', 1) === 1 && (int) $app->get('caching', 0) > 0) {
+                $levels = array_values(array_intersect($levels, array_map('intval', Access::getAuthorisedViewLevels(0))));
+            }
+
+            return $levels;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * @param   string[]  $order
+     * @param   int[]     $levels
+     */
+    private static function walk(array $items, string $slot, array $order, \SplObjectStorage $done, array $levels): void
     {
         foreach ($items as $item) {
             if (\is_array($item)) {
-                self::walk($item, $slot, $order, $done);
+                self::walk($item, $slot, $order, $done, $levels);
                 continue;
             }
 
@@ -108,15 +137,22 @@ final class ImageOrderHelper
             }
 
             $done->attach($item);
-            self::applyToItem($item, $slot, $order);
+            self::applyToItem($item, $slot, $order, \in_array((int) ($item->access ?? 0), $levels, true));
         }
     }
 
     /**
      * @param   string[]  $order
+     * @param   bool      $canView  The visitor may read the whole article, so its full text may be used.
      */
-    private static function applyToItem(object $item, string $slot, array $order): void
+    private static function applyToItem(object $item, string $slot, array $order, bool $canView): void
     {
+        $text = (string) ($item->introtext ?? '');
+
+        if ($canView) {
+            $text .= "\n" . (string) ($item->fulltext ?? '');
+        }
+
         $images = json_decode((string) ($item->images ?? ''));
 
         if (!$images instanceof \stdClass) {
@@ -129,7 +165,7 @@ final class ImageOrderHelper
             $chosen = match ($source) {
                 'intro' => self::fromField($images, 'image_intro'),
                 'full'  => self::fromField($images, 'image_fulltext'),
-                'text'  => self::firstImageInText((string) ($item->introtext ?? '') . "\n" . (string) ($item->fulltext ?? '')),
+                'text'  => self::firstImageInText($text),
                 default => null,
             };
 
