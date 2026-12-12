@@ -26,6 +26,7 @@ Planned as **1.5.0**.
 ### 🌐 Languages
 
 - All new strings (File check, Support tab form, the "Apply to modules" hint, Image source order) are in all 17 languages. The 16 non-English ones are machine translations, like the rest of those files; native-speaker corrections are welcome.
+- The plugin description (Extensions list and install screen) and the "Apply to modules" hint now mention the Image source order setting as well as Skip, in all 17 languages.
 
 ### 📦 Build
 

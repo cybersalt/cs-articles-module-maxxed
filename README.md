@@ -77,7 +77,7 @@ Module setting:
 
 Plugin settings (**System → Plugins → System - Cybersalt Articles Module Maxxed**):
 
-- **Apply to modules**: which of the three module types get the field.
+- **Apply to modules**: which of the three module types get the plugin's settings (Skip on all three; Image source order on the Articles module).
 - **Email Super Users when Joomla is updated**: sends one email per Joomla version change, reminding Super Users to check the plugin still works. Default Yes.
 - **Support email / URL / label**: shown in that email. Defaults to Cybersalt support; resellers can change them.
 
