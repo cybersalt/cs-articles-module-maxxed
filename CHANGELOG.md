@@ -4,6 +4,12 @@ All notable changes to **Cybersalt Articles Module Maxxed** are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### 🐛 Fixed
+
+- Installing from the command line (php cli/joomla.php extension:install) no longer fails when Debug System is on. The install message is shown only in the administrator.
+
 ## [1.5.1] - 2026-12-11
 
 ### 🔍 Security

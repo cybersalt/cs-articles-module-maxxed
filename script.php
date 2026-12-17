@@ -70,6 +70,13 @@ return new class () implements InstallerScriptInterface {
 
     private function renderInstallCard(string $type): void
     {
+        // A command-line install (php cli/joomla.php extension:install) has no
+        // page to show a card on, and Uri::root() raises a warning there that
+        // Joomla turns into a failed install when Debug System is on.
+        if (!Factory::getApplication()->isClient('administrator')) {
+            return;
+        }
+
         // Per Joomla-Brain JOOMLA-EXTENSION-WISHLIST.md §"Post-Install Card With Next Steps"
         // (locked-in v2026-05-06 spec): logo at 56px left of title, description paragraph
         // below, action buttons in Cybersalt orange #dc6b1a, footer with vendor + support,
