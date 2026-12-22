@@ -25,7 +25,7 @@ A blog or featured page shows the **6 newest** articles. Below it you want a mod
 3. Set **Skip first N articles** = `6` (the field sits right under the article count).
 4. Use the same categories and ordering as the blog.
 
-The module fetches 12 articles and drops the first 6 from what it shows, leaving articles 7 to 12.
+The module fetches 12 articles and leaves out the first 6, so it shows articles 7 to 12.
 
 ## Supported modules
 
@@ -39,20 +39,15 @@ The plugin's settings let you switch the field off for module types you don't us
 
 ## How it works
 
-`plg_system_csarticlesmodulemaxxed` listens on three Joomla events:
+1. **`onContentPrepareForm`** adds the *Skip first N articles* field to the module form, directly after the module's own article count, in the administrator and in Joomla's front-end module editor.
+2. **`onAfterExtensionBoot`** wraps the articles module's helper when Joomla boots the module on the site. The wrapper asks for `count + skip` articles, leaves out the first N and puts the chosen picture (Image source order) in the image slot the module renders, all before any layout sees it. (A count of `0`, meaning "all", is left alone.)
 
-1. **`onContentPrepareForm`** adds the *Skip first N articles* field to the module form, directly after the module's own article count.
-2. **`onAfterModuleList`** raises the module's `count` by the skip value, so the query fetches enough articles. (A count of `0`, meaning "all" in Articles - Category, is left alone.)
-3. **`onAfterRenderModule`** removes the first N articles from the rendered list.
-
-For the Image source order, **`onAfterExtensionBoot`** wraps the Articles module's helper factory when Joomla boots `mod_articles` on the site, so the article list the module gets already has the chosen picture in the intro (or full) image slot it renders. No HTML is rewritten for images.
-
-The skip step works on the lists the core layouts use (`<ul>`/`<ol>` with the class `mod-list` or `mod-articles-items`), so it never touches a list inside an article's intro text. With grouping turned on it counts articles across all groups, in the order the module shows them, and removes a group that ends up empty. If nothing is left after skipping, the module is not shown.
+No HTML is rewritten, so core layouts and template overrides both work. With grouping turned on, the skip counts articles across all groups, in the order the module shows them, and leaves out a group that ends up empty. If nothing is left after skipping, the module is not shown.
 
 ## Limitations
 
-- **Template overrides with different markup.** If an override replaces the list with a series of `<div>`s or a grid of `<article>`s, the plugin can't find the list and the module shows all `count + skip` articles. (If the override keeps a plain `<ul>`/`<ol>`, the first list with more than N items is trimmed.) [Open an issue](https://github.com/cybersalt/cs-articles-module-maxxed/issues) if you need a configurable selector.
 - **Grouping by category, author or tag.** The skip follows the order the groups are displayed, which may differ from the date order of the page's main list. Grouping by date in the same order as the ordering lines up exactly.
+- **First image in the text** passes over pictures between a content plugin's opening and closing tags (`{tag ...}` ... `{/tag}`), because such a plugin can limit who sees them.
 
 ## Requirements
 

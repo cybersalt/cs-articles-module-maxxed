@@ -11,6 +11,7 @@ namespace Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Field;
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\Form\FormField;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Uri\Uri;
@@ -73,8 +74,10 @@ final class BrandheaderField extends FormField
             'UTF-8'
         );
 
+        $nonce = htmlspecialchars((string) Factory::getApplication()->get('csp_nonce', ''), ENT_QUOTES, 'UTF-8');
+
         return <<<HTML
-<style>
+<style nonce="{$nonce}">
 /* Inject-variant logo styling. Sized via CSS so the JS stays minimal.
  * In dark mode, the cobalt artwork loses contrast against Atum's dark
  * surface, so wrap it in a white disc — same approach the cs-siteground-cache
@@ -95,7 +98,7 @@ html[data-color-scheme="dark"] .cs-page-info-logo {
 }
 </style>
 <div class="cs-brandheader-injection" style="display:none;" aria-hidden="true">
-<script>
+<script nonce="{$nonce}">
 (function () {
     var logoUrl = "{$logoUrl}";
 
@@ -159,8 +162,10 @@ HTML;
             ? '<small>' . $subtitle . '</small>'
             : '';
 
+        $nonce = htmlspecialchars((string) Factory::getApplication()->get('csp_nonce', ''), ENT_QUOTES, 'UTF-8');
+
         return <<<HTML
-<style>
+<style nonce="{$nonce}">
 /* Layout-only — text colours inherit from Joomla's body so the header looks
  * native in both light and dark Atum without us hard-coding brand colours
  * that would clash with the surrounding admin chrome. The card background

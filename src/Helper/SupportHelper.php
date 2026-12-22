@@ -40,13 +40,21 @@ final class SupportHelper
     private const MODULES = ['mod_articles', 'mod_articles_category', 'mod_articles_latest'];
 
     /**
-     * The plugin's saved settings (not what is typed in the form but not saved yet).
+     * The plugin's saved settings (not what is typed in the form but not saved yet),
+     * read from the database so they are right while the plugin is disabled too.
      */
     public static function getParams(): Registry
     {
-        $plugin = PluginHelper::getPlugin('system', 'csarticlesmodulemaxxed');
+        return new Registry(self::getExtensionColumn('params'));
+    }
 
-        return new Registry(\is_object($plugin) ? ($plugin->params ?? '') : '');
+    /**
+     * Whether the plugin can answer a message: Joomla only runs it when it is
+     * enabled and in one of the user's access levels.
+     */
+    public static function canSend(): bool
+    {
+        return PluginHelper::isEnabled('system', 'csarticlesmodulemaxxed');
     }
 
     /**
@@ -118,19 +126,25 @@ final class SupportHelper
 
     private static function getPluginVersion(): string
     {
+        $cache = json_decode(self::getExtensionColumn('manifest_cache'), true);
+
+        return \is_array($cache) && !empty($cache['version']) ? (string) $cache['version'] : '?';
+    }
+
+    private static function getExtensionColumn(string $column): string
+    {
         try {
             $db    = Factory::getContainer()->get(DatabaseInterface::class);
             $query = $db->createQuery()
-                ->select($db->quoteName('manifest_cache'))
+                ->select($db->quoteName($column))
                 ->from($db->quoteName('#__extensions'))
                 ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
                 ->where($db->quoteName('folder') . ' = ' . $db->quote('system'))
                 ->where($db->quoteName('element') . ' = ' . $db->quote('csarticlesmodulemaxxed'));
-            $cache = json_decode((string) $db->setQuery($query)->loadResult(), true);
 
-            return \is_array($cache) && !empty($cache['version']) ? (string) $cache['version'] : '?';
+            return (string) $db->setQuery($query)->loadResult();
         } catch (\Throwable $e) {
-            return '?';
+            return '';
         }
     }
 

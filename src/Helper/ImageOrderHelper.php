@@ -132,12 +132,17 @@ final class ImageOrderHelper
                 continue;
             }
 
-            if (!\is_object($item) || $done->contains($item)) {
+            if (!\is_object($item) || $done->offsetExists($item)) {
                 continue;
             }
 
-            $done->attach($item);
-            self::applyToItem($item, $slot, $order, \in_array((int) ($item->access ?? 0), $levels, true));
+            $done->offsetSet($item);
+
+            // Like core: the article and its category both have to be viewable.
+            $canView = \in_array((int) ($item->access ?? 0), $levels, true)
+                && (!isset($item->category_access) || \in_array((int) $item->category_access, $levels, true));
+
+            self::applyToItem($item, $slot, $order, $canView);
         }
     }
 
@@ -227,7 +232,10 @@ final class ImageOrderHelper
 
     /**
      * The first usable <img> in the article text (intro text, then full
-     * text). Skips data: and script URLs. Keeps the alt text; an alt=""
+     * text). Skips data: and script URLs, and pictures the page itself may not
+     * show: in HTML comments, scripts, styles and templates, or between a
+     * content plugin's opening and closing tags ({accesslevel ...} ...
+     * {/accesslevel}), which can limit who sees them. Keeps the alt text; an alt=""
      * image stays decorative. Width and height attributes are passed on the
      * way Joomla's media field stores them, so the layout can add them.
      *
@@ -239,7 +247,13 @@ final class ImageOrderHelper
             return null;
         }
 
-        if (!preg_match_all('/<img\b[^>]*>/i', $html, $matches)) {
+        $html = preg_replace(
+            ['/<!--.*?(?:-->|$)/s', '/<(script|style|template)\b.*?(?:<\/\1\s*>|$)/is', '/\{([a-z][\w-]*)\b[^{}]*\}.*?\{\/\1\s*\}/is'],
+            '',
+            $html
+        ) ?? '';
+
+        if (!preg_match_all('/<img\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*+>/i', $html, $matches)) {
             return null;
         }
 
@@ -257,8 +271,10 @@ final class ImageOrderHelper
                 continue;
             }
 
-            $width  = (int) ($attrs['width'] ?? 0);
-            $height = (int) ($attrs['height'] ?? 0);
+            // Pixels only: "100%" is not a size to pass on.
+            $pixels = static fn (string $value): int => preg_match('/^\s*(\d+)(?:px)?\s*$/i', $value, $m) ? (int) $m[1] : 0;
+            $width  = $pixels($attrs['width'] ?? '');
+            $height = $pixels($attrs['height'] ?? '');
 
             if ($width > 0 && $height > 0 && !str_contains($src, '#')) {
                 $src .= '#joomlaImage://local-images/?width=' . $width . '&height=' . $height;

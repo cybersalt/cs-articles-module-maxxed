@@ -14,10 +14,10 @@ namespace Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper;
 use Joomla\CMS\Helper\HelperFactory;
 
 /**
- * Wraps the Articles module's helper factory (installed by the plugin on
- * onAfterExtensionBoot for mod_articles, site only) so the module's
- * ArticlesHelper comes back wrapped in ArticlesHelperDecorator. Every other
- * helper name passes straight through.
+ * Wraps an articles module's helper factory (installed by the plugin on
+ * onAfterExtensionBoot, site only) so the module's articles helper comes back
+ * wrapped in ArticlesHelperDecorator. Every other helper name passes straight
+ * through.
  *
  * Extends the concrete HelperFactory (not just HelperFactoryInterface):
  * HelperFactoryAwareTrait::setHelperFactory() type-hints the concrete class,
@@ -25,6 +25,9 @@ use Joomla\CMS\Helper\HelperFactory;
  */
 final class HelperFactoryDecorator extends HelperFactory
 {
+    /** The articles helper of each module => the count it uses when none is saved. */
+    private const HELPERS = ['ArticlesHelper' => 0, 'ArticlesCategoryHelper' => 0, 'ArticlesLatestHelper' => 5];
+
     private HelperFactory $inner;
 
     public function __construct(HelperFactory $inner)
@@ -45,8 +48,8 @@ final class HelperFactoryDecorator extends HelperFactory
     {
         $helper = $this->inner->getHelper($name, $config);
 
-        if ($name === 'ArticlesHelper' && \is_object($helper) && method_exists($helper, 'getArticles')) {
-            return new ArticlesHelperDecorator($helper);
+        if (isset(self::HELPERS[$name]) && \is_object($helper) && method_exists($helper, 'getArticles')) {
+            return new ArticlesHelperDecorator($helper, self::HELPERS[$name], $name === 'ArticlesHelper');
         }
 
         return $helper;

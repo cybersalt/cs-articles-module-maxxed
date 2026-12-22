@@ -1,10 +1,33 @@
 <h2>Cybersalt Articles Module Maxxed - Changelog</h2>
 
-<h3>Unreleased</h3>
+<h3>Version 1.6.0 - 2026-12-22</h3>
+
+<h4>🔒 Security</h4>
+<ul>
+<li>Security hardening of the Image source order setting, the Joomla-update notice and the plugin's log.</li>
+</ul>
+<h4>🚀 New</h4>
+<ul>
+<li><strong>Skip works with any layout.</strong> The plugin now leaves the articles out of the module's list before the layout gets it, instead of trimming the finished HTML. Template overrides that use <code>&lt;div&gt;</code>s, cards or their own markup work too.</li>
+<li><strong>Both settings are in the front-end module editor</strong> (Joomla's "Edit module" button on the site). Before, saving a module there dropped its Skip and Image source order.</li>
+</ul>
+<h4>🔧 Improvements</h4>
+<ul>
+<li><strong>First image in the text</strong> now skips pictures the page itself may not show: in HTML comments, and between a content plugin's opening and closing tags, such as <code>{accesslevel ...}</code> ... <code>{/accesslevel}</code>.</li>
+<li><strong>Support tab:</strong> when the plugin is disabled, the tab shows your saved settings and says to enable the plugin before sending a message.</li>
+<li>The settings page works on sites with a Content Security Policy that needs a nonce.</li>
+<li>Ready for Joomla 7: no deprecated plugin constructor on Joomla 5.4 and later.</li>
+</ul>
 <h4>🐛 Fixed</h4>
 <ul>
-    <li>Installing from the command line (<code>php cli/joomla.php extension:install</code>) no longer fails when Debug System is on. The install message is shown only in the administrator.</li>
+<li>A stray <code>&lt;/div&gt;</code> in an article's intro text no longer makes a module with Skip lose articles.</li>
+<li>A module with nothing left after skipping no longer leaves an empty column in the template.</li>
+<li>An image whose description contains <code>&gt;</code> is found, and sizes in percent are no longer passed on as pixels.</li>
+<li>The Joomla-update notice can't be sent twice when two people open the administrator at the same moment.</li>
+<li>Installing from the command line (<code>php cli/joomla.php extension:install</code>) no longer fails when Debug System is on. The install message is shown only in the administrator.</li>
 </ul>
+
+<hr>
 
 <h3>Version 1.5.1 - 2026-12-11</h3>
 

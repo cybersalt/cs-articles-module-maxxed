@@ -24,10 +24,12 @@ return new class () implements ServiceProviderInterface {
         $container->set(
             PluginInterface::class,
             function (Container $container) {
-                $plugin = new Csarticlesmodulemaxxed(
-                    $container->get(DispatcherInterface::class),
-                    (array) PluginHelper::getPlugin('system', 'csarticlesmodulemaxxed')
-                );
+                $config = (array) PluginHelper::getPlugin('system', 'csarticlesmodulemaxxed');
+
+                // Joomla 5.4 dropped the dispatcher from the constructor.
+                $plugin = version_compare(JVERSION, '5.4', '>=')
+                    ? new Csarticlesmodulemaxxed($config)
+                    : new Csarticlesmodulemaxxed($container->get(DispatcherInterface::class), $config);
                 $plugin->setApplication(Factory::getApplication());
                 $plugin->setDatabase($container->get(DatabaseInterface::class));
 

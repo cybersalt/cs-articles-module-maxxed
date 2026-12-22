@@ -4,11 +4,31 @@ All notable changes to **Cybersalt Articles Module Maxxed** are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-22
+
+### 🔒 Security
+
+- Security hardening of the Image source order setting, the Joomla-update notice and the plugin's log.
+
+### 🚀 New
+
+- **Skip works with any layout.** The plugin now leaves the articles out of the module's list before the layout gets it, instead of trimming the finished HTML. Template overrides that use `<div>`s, cards or their own markup work too.
+- **Both settings are in the front-end module editor** (Joomla's "Edit module" button on the site). Before, saving a module there dropped its Skip and Image source order.
+
+### 🔧 Improvements
+
+- **First image in the text** now skips pictures the page itself may not show: in HTML comments, and between a content plugin's opening and closing tags, such as `{accesslevel ...}` ... `{/accesslevel}`.
+- **Support tab:** when the plugin is disabled, the tab shows your saved settings and says to enable the plugin before sending a message.
+- The settings page works on sites with a Content Security Policy that needs a nonce.
+- Ready for Joomla 7: no deprecated plugin constructor on Joomla 5.4 and later.
 
 ### 🐛 Fixed
 
-- Installing from the command line (php cli/joomla.php extension:install) no longer fails when Debug System is on. The install message is shown only in the administrator.
+- A stray `</div>` in an article's intro text no longer makes a module with Skip lose articles.
+- A module with nothing left after skipping no longer leaves an empty column in the template.
+- An image whose description contains `>` is found, and sizes in percent are no longer passed on as pixels.
+- The Joomla-update notice can't be sent twice when two people open the administrator at the same moment.
+- Installing from the command line (`php cli/joomla.php extension:install`) no longer fails when Debug System is on. The install message is shown only in the administrator.
 
 ## [1.5.1] - 2026-12-11
 

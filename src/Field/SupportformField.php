@@ -71,7 +71,13 @@ final class SupportformField extends FormField
         $recipient = $to !== ''
             ? Text::sprintf('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_RECIPIENT', $to)
             : Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_NO_RECIPIENT');
-        $disabled  = $to === '' ? ' disabled' : '';
+
+        if (!SupportHelper::canSend()) {
+            $recipient = Text::_('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_ERR_DISABLED');
+        }
+
+        $disabled = $to === '' || !SupportHelper::canSend() ? ' disabled' : '';
+        $nonce    = $e((string) Factory::getApplication()->get('csp_nonce', ''));
 
         $config = json_encode([
             'endpoint' => $endpoint,
@@ -117,7 +123,7 @@ final class SupportformField extends FormField
         </div>
     </div>
 </div>
-<script>
+<script nonce="{$nonce}">
 (function () {
     var cfg  = {$config};
     var root = document.getElementById('{$id}');

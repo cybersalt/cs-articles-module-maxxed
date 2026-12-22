@@ -11,6 +11,7 @@ namespace Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Extension;
 
 \defined('_JEXEC') or die;
 
+use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\ArticlesHelperDecorator;
 use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\HelperFactoryDecorator;
 use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\ImageOrderHelper;
 use Cybersalt\Plugin\System\Csarticlesmodulemaxxed\Helper\SupportHelper;
@@ -18,8 +19,6 @@ use Joomla\CMS\Event\Model\PrepareFormEvent;
 use Joomla\CMS\Extension\ModuleInterface;
 use Joomla\CMS\Helper\HelperFactory;
 use Joomla\CMS\Helper\HelperFactoryInterface;
-use Joomla\CMS\Event\Module\AfterModuleListEvent;
-use Joomla\CMS\Event\Module\AfterRenderModuleEvent;
 use Joomla\CMS\Event\Plugin\AjaxEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
@@ -33,6 +32,7 @@ use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\Version;
 use Joomla\Database\DatabaseAwareInterface;
 use Joomla\Database\DatabaseAwareTrait;
+use Joomla\Database\ParameterType;
 use Joomla\DI\Container;
 use Joomla\Event\Event;
 use Joomla\Event\SubscriberInterface;
@@ -46,9 +46,9 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
     // and description render as raw language constants on the module edit form.
     protected $autoloadLanguage = true;
 
-    private const PARAM_KEY = 'cs_skip_articles';
+    private const PARAM_KEY = ArticlesHelperDecorator::SKIP_KEY;
 
-    private const PLUGIN_VERSION = '1.5.1';
+    private const PLUGIN_VERSION = '1.6.0';
 
     private const SUPPORTED_MODULES = [
         'mod_articles',
@@ -60,10 +60,8 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
     {
         return [
             'onContentPrepareForm' => 'onContentPrepareForm',
-            'onAfterModuleList'    => 'onAfterModuleList',
-            'onAfterRenderModule'  => 'onAfterRenderModule',
             'onAfterInitialise'    => 'onAfterInitialise',
-            // Image source order (mod_articles): wraps the module's helper.
+            // Skip and Image source order: wraps the module's helper.
             'onAfterExtensionBoot' => 'onAfterExtensionBoot',
             // Support tab message form (SupportformField) posts here via com_ajax.
             'onAjaxCsarticlesmodulemaxxed' => 'onAjaxCsarticlesmodulemaxxed',
@@ -167,7 +165,7 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             $mailer->setBody($body);
             $sent = $mailer->Send();
         } catch (\Throwable $e) {
-            Log::add('csarticlesmodulemaxxed: support message not sent: ' . $e->getMessage(), Log::WARNING, 'plg_system_csarticlesmodulemaxxed');
+            Log::add('csarticlesmodulemaxxed: support message not sent: ' . $this->describe($e), Log::WARNING, 'plg_system_csarticlesmodulemaxxed');
             $sent = false;
         }
 
@@ -178,6 +176,15 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
         $session->set('plg_system_csarticlesmodulemaxxed.support_sent', time());
 
         return ['ok' => true, 'message' => Text::sprintf('PLG_SYSTEM_CSARTICLESMODULEMAXXED_SUPPORT_SENT', $to, $replyTo), 'copy' => ''];
+    }
+
+    /**
+     * What went wrong, without the exception's own message: a mailer puts
+     * email addresses in it.
+     */
+    private function describe(\Throwable $e): string
+    {
+        return \get_class($e) . ' in ' . basename($e->getFile()) . ':' . $e->getLine();
     }
 
     /**
@@ -207,7 +214,11 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             return;
         }
 
-        if ((int) $this->params->get('notify_on_joomla_update', 1) !== 1) {
+        // Signed-in users only: the mail holds the site address, which Joomla
+        // takes from the request.
+        $user = $app->getIdentity();
+
+        if (!$user || $user->guest || (int) $this->params->get('notify_on_joomla_update', 1) !== 1) {
             return;
         }
 
@@ -226,21 +237,13 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
                 return;
             }
 
-            // Atomic-ish: re-read DB before write to reduce duplicate-email
-            // races when multiple admin requests hit at the same moment.
-            $reReadStored = $this->readLastSeenJoomlaVersionFromDb();
-
-            if ($reReadStored === $current) {
-                // Another concurrent request already handled it.
-                $this->params->set('last_seen_joomla', $current);
-                return;
+            // Only the request that changes the stored version sends the mail.
+            if ($this->writeLastSeenJoomlaVersion($current)) {
+                $this->notifyJoomlaUpdate($stored, $current);
             }
-
-            $this->writeLastSeenJoomlaVersion($current);
-            $this->notifyJoomlaUpdate($reReadStored ?: $stored, $current);
         } catch (\Throwable $e) {
             Log::add(
-                'csarticlesmodulemaxxed: Joomla-update notification failed: ' . $e->getMessage(),
+                'csarticlesmodulemaxxed: Joomla-update notification failed: ' . $this->describe($e),
                 Log::WARNING,
                 'plg_system_csarticlesmodulemaxxed'
             );
@@ -248,27 +251,25 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
     }
 
     /**
-     * Image source order (GitHub #1). When Joomla boots the Articles module
-     * (mod_articles, Joomla 5.2+/6) on the site, swap its helper factory for
-     * one that wraps ArticlesHelper, so each article gets the first image it
-     * has from the module's chosen order. The module's container is built
-     * per request, before the module is first rendered; ModuleInterface is
-     * resolved after this event, so the module picks up the wrapped factory.
-     * A module without an order set behaves exactly as core.
+     * When Joomla boots one of the three articles modules on the site, swap
+     * its helper factory for one that wraps the module's articles helper, so
+     * Skip and Image source order work on the list of articles itself, before
+     * any layout (core's or a template override) sees it. The module's
+     * container is built per request, before the module is first rendered;
+     * ModuleInterface is resolved after this event, so the module picks up
+     * the wrapped factory. A module without either setting behaves exactly as
+     * core.
      */
     public function onAfterExtensionBoot(Event $event): void
     {
         try {
-            if (
-                $event->getArgument('type') !== ModuleInterface::class
-                || $event->getArgument('extensionName') !== 'articles'
-            ) {
+            if ($event->getArgument('type') !== ModuleInterface::class) {
                 return;
             }
 
             $app = $this->getApplication();
 
-            if ($app === null || !$app->isClient('site') || !$this->isTargetEnabled('mod_articles')) {
+            if ($app === null || !$app->isClient('site') || !$this->isTargetEnabled('mod_' . $event->getArgument('extensionName'))) {
                 return;
             }
 
@@ -312,7 +313,9 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             // looser check the Skip field never appeared on sites using
             // AMM. The isTargetEnabled() check below still confines the
             // injection to our three supported articles modules.
-            if (!$form instanceof Form || !str_ends_with($form->getName(), '.module')) {
+            // `com_config.modules` is Joomla's front-end module editor:
+            // without the fields there, saving a module drops both settings.
+            if (!$form instanceof Form || (!str_ends_with($form->getName(), '.module') && $form->getName() !== 'com_config.modules')) {
                 return;
             }
 
@@ -345,286 +348,6 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
                 'plg_system_csarticlesmodulemaxxed'
             );
         }
-    }
-
-    public function onAfterModuleList(Event $event): void
-    {
-        try {
-            $modules = $event instanceof AfterModuleListEvent
-                ? $event->getModules()
-                : $this->resolveArg($event, 'modules');
-
-            if (!\is_array($modules)) {
-                return;
-            }
-
-            foreach ($modules as $module) {
-                if (!\is_object($module)) {
-                    continue;
-                }
-
-                $element = $module->module ?? '';
-
-                if (!\is_string($element) || !$this->isTargetEnabled($element)) {
-                    continue;
-                }
-
-                $params = $this->decodeParams($module->params ?? '');
-                $skip   = (int) ($params[self::PARAM_KEY] ?? 0);
-
-                if ($skip <= 0) {
-                    continue;
-                }
-
-                $count = (int) ($params['count'] ?? 0);
-
-                // count = 0 means "all" in mod_articles_category and friends — leave it alone.
-                if ($count > 0) {
-                    $params['count'] = $count + $skip;
-                    $module->params  = json_encode($params);
-                }
-            }
-        } catch (\Throwable $e) {
-            Log::add(
-                'csarticlesmodulemaxxed: onAfterModuleList failed: ' . $e->getMessage(),
-                Log::WARNING,
-                'plg_system_csarticlesmodulemaxxed'
-            );
-        }
-    }
-
-    public function onAfterRenderModule(Event $event): void
-    {
-        try {
-            $module = $event instanceof AfterRenderModuleEvent
-                ? $event->getModule()
-                : $this->resolveArg($event, 'subject');
-
-            if (!\is_object($module)) {
-                return;
-            }
-
-            $element = $module->module ?? '';
-
-            if (!\is_string($element) || !$this->isTargetEnabled($element)) {
-                return;
-            }
-
-            $params = $this->decodeParams($module->params ?? '');
-            $skip   = (int) ($params[self::PARAM_KEY] ?? 0);
-
-            if ($skip <= 0 || empty($module->content)) {
-                return;
-            }
-
-            $module->content = $this->stripFirstNListItems($module->content, $skip);
-        } catch (\Throwable $e) {
-            Log::add(
-                'csarticlesmodulemaxxed: onAfterRenderModule failed: ' . $e->getMessage(),
-                Log::WARNING,
-                'plg_system_csarticlesmodulemaxxed'
-            );
-        }
-    }
-
-    /**
-     * Remove the first $n direct <li> children from the first <ul>/<ol> in $html
-     * that has more than $n list-item children. Falls back to returning $html
-     * unchanged if no suitable list is found.
-     */
-    private function stripFirstNListItems(string $html, int $n): string
-    {
-        if ($n <= 0 || trim($html) === '') {
-            return $html;
-        }
-
-        $previous = libxml_use_internal_errors(true);
-
-        $doc     = new \DOMDocument('1.0', 'UTF-8');
-        $wrapper = '<div id="csarmm-wrap">' . $html . '</div>';
-        $loaded  = $doc->loadHTML(
-            '<?xml encoding="UTF-8"?>' . $wrapper,
-            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING
-        );
-
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
-        if (!$loaded) {
-            return $html;
-        }
-
-        $xpath = new \DOMXPath($doc);
-        $wrap  = $xpath->query('//div[@id="csarmm-wrap"]')->item(0);
-
-        if (!$wrap instanceof \DOMElement) {
-            return $html;
-        }
-
-        // Prefer the articles-module list wrapper (class contains "mod-list" or
-        // "mod-articles-items") so we never accidentally strip a list that
-        // appears inside an article's introtext. Fall back to any <ul>/<ol>
-        // only if no class-marked list is found.
-        $primaryQuery = './/ul[contains(concat(" ", normalize-space(@class), " "), " mod-list ")]'
-            . ' | .//ol[contains(concat(" ", normalize-space(@class), " "), " mod-list ")]'
-            . ' | .//ul[contains(concat(" ", normalize-space(@class), " "), " mod-articles-items ")]';
-
-        $lists = $xpath->query($primaryQuery, $wrap);
-
-        if ($lists->length > 0) {
-            return $this->stripFromArticleLists($doc, $wrap, $lists, $n);
-        }
-
-        // No class-marked list (template override with its own markup): keep
-        // the original behaviour and trim the first plain list that has more
-        // than $n items.
-        $lists    = $xpath->query('.//ul | .//ol', $wrap);
-        $stripped = false;
-
-        foreach ($lists as $list) {
-            $items = [];
-
-            foreach ($list->childNodes as $child) {
-                if (
-                    $child->nodeType === XML_ELEMENT_NODE
-                    && strtolower($child->nodeName) === 'li'
-                ) {
-                    $items[] = $child;
-                }
-            }
-
-            if (\count($items) > $n) {
-                for ($i = 0; $i < $n; $i++) {
-                    $list->removeChild($items[$i]);
-                }
-
-                $stripped = true;
-                break;
-            }
-        }
-
-        if (!$stripped) {
-            return $html;
-        }
-
-        return $this->innerHtml($doc, $wrap);
-    }
-
-    /**
-     * Skip the first $n articles across the core layouts' article lists, in
-     * page order. Handles grouped output too: mod_articles renders one
-     * `ul.mod-articles-items` per group, and mod_articles_category renders an
-     * outer `ul.mod-list` whose items are groups, each holding its own <ul>.
-     * Groups left without articles are removed with their heading. If no
-     * article is left at all, an empty string is returned so Joomla's module
-     * chrome hides the module instead of showing an empty box.
-     */
-    private function stripFromArticleLists(\DOMDocument $doc, \DOMElement $wrap, \DOMNodeList $lists, int $n): string
-    {
-        $listNodes = [];
-
-        foreach ($lists as $list) {
-            // Ignore a marked list nested inside another marked list; its
-            // items are reached through the outer one.
-            $nested = false;
-
-            for ($p = $list->parentNode; $p !== null && $p !== $wrap; $p = $p->parentNode) {
-                foreach ($listNodes as $outer) {
-                    if ($p === $outer) {
-                        $nested = true;
-                        break 2;
-                    }
-                }
-            }
-
-            if (!$nested) {
-                $listNodes[] = $list;
-            }
-        }
-
-        // Collect article <li> items in document order. A direct <li> that
-        // itself holds a list (a mod_articles_category group) contributes the
-        // items of that inner list instead of counting as one article.
-        $items = [];
-
-        foreach ($listNodes as $list) {
-            foreach ($this->childElements($list, 'li') as $li) {
-                $inner = array_merge($this->childElements($li, 'ul'), $this->childElements($li, 'ol'));
-
-                if ($inner === []) {
-                    $items[] = $li;
-                    continue;
-                }
-
-                foreach ($inner as $innerList) {
-                    foreach ($this->childElements($innerList, 'li') as $innerLi) {
-                        $items[] = $innerLi;
-                    }
-                }
-            }
-        }
-
-        if ($items === []) {
-            return $this->innerHtml($doc, $wrap);
-        }
-
-        $remove = \array_slice($items, 0, $n);
-
-        foreach ($remove as $li) {
-            $parentList = $li->parentNode;
-            $parentList->removeChild($li);
-
-            if ($this->childElements($parentList, 'li') !== []) {
-                continue;
-            }
-
-            // The list is now empty: drop its group container as well.
-            $group = $parentList->parentNode;
-
-            if ($group instanceof \DOMElement && strtolower($group->nodeName) === 'li') {
-                // mod_articles_category: <li><div>Group</div><ul>…</ul></li>
-                $group->parentNode->removeChild($group);
-            } elseif (
-                $group instanceof \DOMElement
-                && str_contains(' ' . $group->getAttribute('class') . ' ', ' mod-articles-group ')
-            ) {
-                // mod_articles: <div class="mod-articles-group"><h4>Group</h4><ul>…</ul></div>
-                $group->parentNode->removeChild($group);
-            }
-        }
-
-        if (\count($items) <= $n) {
-            return '';
-        }
-
-        return $this->innerHtml($doc, $wrap);
-    }
-
-    /**
-     * @return \DOMElement[]
-     */
-    private function childElements(\DOMNode $node, string $tag): array
-    {
-        $out = [];
-
-        foreach ($node->childNodes as $child) {
-            if ($child instanceof \DOMElement && strtolower($child->nodeName) === $tag) {
-                $out[] = $child;
-            }
-        }
-
-        return $out;
-    }
-
-    private function innerHtml(\DOMDocument $doc, \DOMElement $wrap): string
-    {
-        $inner = '';
-
-        foreach ($wrap->childNodes as $child) {
-            $inner .= $doc->saveHTML($child);
-        }
-
-        return $inner;
     }
 
     /**
@@ -690,6 +413,20 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             if (!empty($jform['module'])) {
                 return (string) $jform['module'];
             }
+
+            // The front-end module editor sends the module's id only.
+            $id = $app->getInput()->getInt('id');
+
+            if ($id) {
+                $db    = $this->getDatabase();
+                $query = $db->createQuery()
+                    ->select($db->quoteName('module'))
+                    ->from($db->quoteName('#__modules'))
+                    ->where($db->quoteName('id') . ' = :id')
+                    ->bind(':id', $id, ParameterType::INTEGER);
+
+                return (string) $db->setQuery($query)->loadResult();
+            }
         }
 
         return '';
@@ -714,35 +451,12 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
         return \in_array($element, $allowed, true);
     }
 
-    private function decodeParams(string $json): array
-    {
-        if ($json === '') {
-            return [];
-        }
-
-        $decoded = json_decode($json, true);
-
-        return \is_array($decoded) ? $decoded : [];
-    }
-
-    private function readLastSeenJoomlaVersionFromDb(): string
-    {
-        $db = $this->getDatabase();
-
-        $query = $db->createQuery()
-            ->select($db->quoteName('params'))
-            ->from($db->quoteName('#__extensions'))
-            ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
-            ->where($db->quoteName('folder') . ' = ' . $db->quote('system'))
-            ->where($db->quoteName('element') . ' = ' . $db->quote('csarticlesmodulemaxxed'));
-
-        $paramsJson = (string) $db->setQuery($query)->loadResult();
-        $params     = $this->decodeParams($paramsJson);
-
-        return trim((string) ($params['last_seen_joomla'] ?? ''));
-    }
-
-    private function writeLastSeenJoomlaVersion(string $version): void
+    /**
+     * Stores the Joomla version in the plugin's settings.
+     *
+     * @return  bool  True when this request changed it, false when another one already had.
+     */
+    private function writeLastSeenJoomlaVersion(string $version): bool
     {
         $db = $this->getDatabase();
 
@@ -769,7 +483,7 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
                     'plg_system_csarticlesmodulemaxxed'
                 );
 
-                return;
+                return false;
             }
 
             $params = $decoded;
@@ -777,7 +491,16 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             $params = [];
         }
 
+        // Keep in-memory params in sync so other event handlers in the same
+        // request see the new value.
+        $this->params->set('last_seen_joomla', $version);
+
+        if (($params['last_seen_joomla'] ?? '') === $version) {
+            return false;
+        }
+
         $params['last_seen_joomla'] = $version;
+        $newJson                    = json_encode($params);
 
         $query = $db->createQuery()
             ->update($db->quoteName('#__extensions'))
@@ -785,13 +508,13 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
             ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
             ->where($db->quoteName('folder') . ' = ' . $db->quote('system'))
             ->where($db->quoteName('element') . ' = ' . $db->quote('csarticlesmodulemaxxed'))
-            ->bind(':params', json_encode($params));
+            ->where($db->quoteName('params') . ' = :old')
+            ->bind(':params', $newJson)
+            ->bind(':old', $paramsJson);
 
         $db->setQuery($query)->execute();
 
-        // Keep in-memory params in sync so other event handlers in the same
-        // request see the new value.
-        $this->params->set('last_seen_joomla', $version);
+        return $db->getAffectedRows() > 0;
     }
 
     private function notifyJoomlaUpdate(string $fromVersion, string $toVersion): void
@@ -840,7 +563,7 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
                 $thisMail->Send();
             } catch (\Throwable $e) {
                 Log::add(
-                    'csarticlesmodulemaxxed: failed to email Super User id ' . (int) $user->id . ': ' . $e->getMessage(),
+                    'csarticlesmodulemaxxed: failed to email Super User id ' . (int) $user->id . ': ' . $this->describe($e),
                     Log::WARNING,
                     'plg_system_csarticlesmodulemaxxed'
                 );
