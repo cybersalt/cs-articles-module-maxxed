@@ -9,6 +9,7 @@
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
@@ -45,11 +46,31 @@ return new class () implements InstallerScriptInterface {
 
         if ($type !== 'update') {
             $this->enablePlugin();
+        } else {
+            $this->clearModuleCache();
         }
 
         $this->renderInstallCard($type);
 
         return true;
+    }
+
+    /**
+     * Versions before 1.6.0 skipped articles after Joomla had cached the
+     * module's list, so a list cached by them still holds the skipped ones.
+     */
+    private function clearModuleCache(): void
+    {
+        try {
+            $factory = Factory::getContainer()->get(CacheControllerFactoryInterface::class);
+            $base    = Factory::getApplication()->get('cache_path', JPATH_CACHE);
+
+            foreach (['mod_articles', 'mod_articles_category', 'mod_articles_latest'] as $group) {
+                $factory->createCacheController('callback', ['defaultgroup' => $group, 'cachebase' => $base])->clean();
+            }
+        } catch (\Throwable $e) {
+            // Non-fatal: the lists are renewed when the cache expires.
+        }
     }
 
     private function enablePlugin(): void
