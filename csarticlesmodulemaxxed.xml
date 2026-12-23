@@ -64,7 +64,7 @@
     </languages>
 
     <updateservers>
-        <server type="extension" priority="1" name="Cybersalt Articles Module Maxxed Updates">https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.updatexml&amp;format=raw&amp;element=csarticlesmodulemaxxed</server>
+        <server type="extension" priority="1" name="CS Articles Modules Maxxed Updates">https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.updatexml&amp;format=raw&amp;element=csarticlesmodulemaxxed</server>
     </updateservers>
 
     <changelogurl>https://www.cybersalt.com/index.php?option=com_csreleasemanager&amp;task=api.changelogxml&amp;format=raw&amp;element=csarticlesmodulemaxxed</changelogurl>

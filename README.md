@@ -1,6 +1,6 @@
-<img src="media/logo.svg" width="128" alt="Cybersalt Articles Module Maxxed logo" align="left" hspace="16">
+<img src="media/logo.svg" width="128" alt="CS Articles Modules Maxxed logo" align="left" hspace="16">
 
-# Cybersalt Articles Module Maxxed
+# CS Articles Modules Maxxed
 
 A Joomla 5 / Joomla 6 system plugin that adds a **"Skip first N articles"** setting to Joomla's core articles modules, and an **"Image source order"** setting to the Articles module (intro image, full article image or first image in the text, in the order you choose).
 
@@ -70,7 +70,7 @@ Module setting:
 - **Skip first N articles**: how many leading articles to drop. `0` turns it off for that module.
 - **Image source order** (Articles module only, shown when *Show Intro/Full Image* is Intro or Full): where each article's picture comes from, e.g. *First image in the text, then intro image, then full article image*. The module uses the first one the article has; an article with none of them shows no image. The default, *Use the setting above only*, keeps Joomla's own behaviour. If the module also shows intro text with its images, a picture taken from the text can appear twice: set the module's intro-text *Images* to Hide.
 
-Plugin settings (**System → Plugins → System - Cybersalt Articles Module Maxxed**):
+Plugin settings (**System → Plugins → System - CS Articles Modules Maxxed**):
 
 - **Apply to modules**: which of the three module types get the plugin's settings (Skip on all three; Image source order on the Articles module).
 - **Email Super Users when Joomla is updated**: sends one email per Joomla version change, reminding Super Users to check the plugin still works. Default Yes.

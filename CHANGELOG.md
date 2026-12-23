@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **Cybersalt Articles Module Maxxed** are documented here.
+All notable changes to **CS Articles Modules Maxxed** are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### 🔧 Improvements
 
+- **New name:** the plugin is now called CS Articles Modules Maxxed (it was Cybersalt Articles Module Maxxed). Your settings, modules and updates carry on as before.
 - **First image in the text** now skips pictures the page itself may not show: in HTML comments, and between a content plugin's opening and closing tags, such as `{accesslevel ...}` ... `{/accesslevel}`.
 - **Support tab:** when the plugin is disabled, the tab shows your saved settings and says to enable the plugin before sending a message.
 - The settings page works on sites with a Content Security Policy that needs a nonce.

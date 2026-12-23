@@ -675,7 +675,7 @@ final class Csarticlesmodulemaxxed extends CMSPlugin implements SubscriberInterf
 </ul>
 <p style="margin-top:24px;color:#666;font-size:13px;">{$e($footer)}</p>
 <hr style="margin-top:24px;border:none;border-top:1px solid #ddd;">
-<p style="color:#999;font-size:12px;">&mdash; Cybersalt Articles Module Maxxed v{$e($pluginVersion)}<br>
+<p style="color:#999;font-size:12px;">&mdash; CS Articles Modules Maxxed v{$e($pluginVersion)}<br>
 <a href="{$repoUrl}">{$repoUrl}</a></p>
 </body></html>
 HTML;
